@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070d22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Galaxy Attack">
+<title>Galaxy Attack</title>
+<style>
+:root{color-scheme:dark;--bg:#070d22;--panel:#111d3b;--blue:#287be4;--cyan:#62edff;--pink:#ff557c;--gold:#ffd166}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 20%,#172b58 0,#070d22 60%);color:#f4f8ff;font-family:system-ui,-apple-system,Arial,sans-serif;min-height:100svh;display:flex;justify-content:center;overscroll-behavior:none}
+.app{width:min(100%,520px);min-height:100svh;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);display:flex;flex-direction:column;gap:12px}
+header{height:52px;display:flex;align-items:center;justify-content:space-between;font-weight:900;letter-spacing:1px}
+.logo{font-size:18px}.wallet{color:var(--gold);font-size:16px}
+.screen{display:none;flex:1;flex-direction:column;justify-content:center;gap:13px}.screen.active{display:flex}
+h1{font-size:clamp(28px,8vw,40px);margin:0;text-align:center;line-height:1.05}p{color:#b8cbed;text-align:center;margin:0;font-size:14px;line-height:1.5}
+.hero{text-align:center;font-size:90px;filter:drop-shadow(0 0 22px #36cfff)}
+button{border:1px solid #456aa5;background:#172b50;color:white;border-radius:13px;padding:14px 12px;font-size:15px;font-weight:850;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.98);filter:brightness(1.2)}button.primary{background:linear-gradient(135deg,#1768d5,#374cbd);border-color:#6bb5ff}
+button.hot{background:#9e2949;border-color:#ff7798}
+.small{font-size:11px;color:#8298bd;text-align:center}
+.hud{display:flex;justify-content:space-between;font-size:12px;font-weight:850;color:#dceaff}
+.arena{position:relative;width:100%;height:min(62svh,570px);min-height:390px;border:1px solid #34517f;border-radius:16px;overflow:hidden;background:#08132d;box-shadow:inset 0 0 45px #102858}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.controls{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:9px}
+.controls button{padding:15px 8px;font-size:18px}.controls .hot{font-size:14px}
+.shoprow{display:flex;align-items:center;gap:10px;background:var(--panel);padding:11px;border:1px solid #2b426d;border-radius:13px}
+.shipicon{font-size:27px}.shipname{flex:1;font-weight:800}.shoprow button{font-size:11px;padding:10px}
+.card{background:#111d3b;border:1px solid #344d7b;border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.message{min-height:18px;color:#86caff;text-align:center;font-size:12px}
+.tag{color:#92baff;text-align:center;font-size:12px;font-weight:800;letter-spacing:1px}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div class="logo">✦ GALAXY ATTACK</div><div class="wallet">🪙 <span id="coins">0</span></div></header>
+<section id="home" class="screen active">
+ <div class="hero">🚀</div><div class="tag">ARCADE SPATIAL • 10 NIVEAUX</div>
+ <h1>Défends la galaxie.</h1><p>Détruis les vagues ennemies, collecte des pièces et améliore ton vaisseau avant le boss final.</p>
+ <button class="primary" id="play">JOUER</button><button id="hangar">HANGAR SPATIAL</button><button id="daily">🎁 BONUS QUOTIDIEN</button>
+ <p class="small">Les pièces sont virtuelles : elles ne peuvent pas être retirées en euros.</p>
+</section>
+<section id="game" class="screen">
+ <div class="hud"><span id="level">NIVEAU 1 / 10</span><span>SCORE <b id="score">0</b></span><span>❤️ <b id="lives">3</b></span></div>
+ <div class="arena"><canvas id="gamecanvas" width="420" height="620"></canvas></div>
+ <div class="controls"><button id="left">◀</button><button class="hot" id="shoot">TIR LASER 🔥</button><button id="right">▶</button></div>
+ <div class="message" id="gamemsg">À toi de jouer !</div>
+ <button id="quit">QUITTER LA PARTIE</button>
+</section>
+<section id="hangar" class="screen">
+ <div class="tag">PERSONNALISATION</div><h1>Hangar spatial</h1><p>Débloque des apparences avec tes pièces virtuelles.</p>
+ <div id="ships"></div><button id="back">RETOUR</button>
+</section>
+<section id="result" class="screen">
+ <div class="hero" id="resulticon">🏆</div><h1 id="resulttitle">Victoire !</h1><p id="resulttext"></p>
+ <button class="primary" id="again">REJOUER</button><button id="resultback">ACCUEIL</button>
+</section>
+<div class="message" id="globalmsg"></div>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), canvas=$('gamecanvas'),ctx=canvas.getContext('2d');
+const W=420,H=620; let screen='home',coins=Number(localStorage.gaCoins||0),score=0,level=1,lives=3,ship='blue',owned=JSON.parse(localStorage.gaShips||'["blue"]');
+let player={x:210,y:555},shots=[],foes=[],foeShots=[],boss=null,stars=[],tick=0,kills=0,goal=10,spawnTick=0,fire=false,move=0,raf=0,then=0,lastShot=0;
+const skins={blue:{name:'Éclaireur',price:0,color:'#58eaff'},ruby:{name:'Rubis',price:120,color:'#ff668e'},gold:{name:'Or solaire',price:300,color:'#ffd166'},violet:{name:'Nébuleuse',price:550,color:'#b78cff'}};
+for(let i=0;i<95;i++)stars.push({x:Math.random()*W,y:Math.random()*H,r:.6+Math.random()*1.7,v:.5+Math.random()*1.7});
+function setCoins(n){coins=n;localStorage.gaCoins=coins;$('coins').textContent=coins}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');screen=id}
+function msg(t){$('gamemsg').textContent=t}
+function updateHUD(){$('level').textContent=`NIVEAU ${level} / 10`;$('score').textContent=score;$('lives').textContent=lives;$('coins').textContent=coins}
+function start(){cancelAnimationFrame(raf);score=0;level=1;lives=3;resetLevel();show('game');updateHUD();msg('Vague ennemie en approche !');then=performance.now();raf=requestAnimationFrame(loop)}
+function resetLevel(){kills=0;goal=8+level*2;shots=[];foes=[];foeShots=[];boss=null;spawnTick=0;player.x=W/2}
+function nextLevel(){if(level===10){win();return}level++;resetLevel();updateHUD();msg('Niveau '+level+' : les ennemis accélèrent !')}
+function end(won){cancelAnimationFrame(raf);$('resulticon').textContent=won?'🏆':'💥';$('resulttitle').textContent=won?'Galaxie sauvée !':'Partie terminée';$('resulttext').textContent=`Score : ${score} points • Pièces : ${coins}`;show('result')}
+function win(){setCoins(coins+100);score+=5000;updateHUD();end(true)}
+function loseLife(){lives--;updateHUD();if(lives<=0)end(false)}
+function spawn(){foes.push({x:25+Math.random()*(W-50),y:-25,hp:level>=7?2:1,v:1.4+level*.24,phase:Math.random()*6})}
+function drawShip(){let c=skins[ship].color;ctx.save();ctx.translate(player.x,player.y);ctx.fillStyle=c;ctx.shadowColor=c;ctx.shadowBlur=15;ctx.beginPath();ctx.moveTo(0,-25);ctx.lineTo(19,19);ctx.lineTo(0,11);ctx.lineTo(-19,19);ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(0,-5,5,8,0,0,7);ctx.fill();ctx.fillStyle='#ff9d40';ctx.beginPath();ctx.moveTo(-7,17);ctx.lineTo(0,34+Math.random()*5);ctx.lineTo(7,17);ctx.fill();ctx.restore()}
+function drawEnemy(e){ctx.save();ctx.translate(e.x,e.y);ctx.fillStyle=e.hp>1?'#bd6cff':'#ff527c';ctx.beginPath();ctx.moveTo(-15,-8);ctx.lineTo(-8,-16);ctx.lineTo(0,-19);ctx.lineTo(8,-16);ctx.lineTo(15,-8);ctx.lineTo(17,9);ctx.lineTo(0,14);ctx.lineTo(-17,9);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(-7,-5,4,4);ctx.fillRect(4,-5,4,4);ctx.restore()}
+function drawBoss(){if(!boss)return;ctx.save();ctx.translate(boss.x,boss.y);ctx.fillStyle='#ff365f';ctx.shadowColor='#ff365f';ctx.shadowBlur=20;ctx.beginPath();ctx.moveTo(-50,0);ctx.lineTo(-31,-28);ctx.lineTo(0,-36);ctx.lineTo(31,-28);ctx.lineTo(50,0);ctx.lineTo(34,28);ctx.lineTo(-34,28);ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='white';ctx.fillRect(-17,-8,10,9);ctx.fillRect(7,-8,10,9);ctx.restore();ctx.fillStyle='#293958';ctx.fillRect(85,22,250,9);ctx.fillStyle='#ff365f';ctx.fillRect(85,22,250*boss.hp/boss.max,9)}
+function loop(now){if(screen!=='game')return;let dt=Math.min((now-then)/16.67,2);then=now;tick++;
+ctx.clearRect(0,0,W,H);ctx.fillStyle='#fff';stars.forEach(s=>{s.y+=s.v*dt;if(s.y>H){s.y=0;s.x=Math.random()*W}ctx.globalAlpha=.35+s.r*.25;ctx.fillRect(s.x,s.y,s.r,s.r)});ctx.globalAlpha=1;
+player.x=Math.max(22,Math.min(W-22,player.x+move*5.2*dt));if(fire&&tick-lastShot>9){lastShot=tick;shots.push({x:player.x,y:player.y-22})}drawShip();
+shots.forEach(s=>{s.y-=12*dt;ctx.fillStyle='#70ffff';ctx.shadowColor='#70ffff';ctx.shadowBlur=10;ctx.fillRect(s.x-2,s.y,4,15)});ctx.shadowBlur=0;shots=shots.filter(s=>s.y>-20);
+if(!boss&&kills<goal&&tick-spawnTick>Math.max(14,42-level*2)){spawn();spawnTick=tick}
+foes.forEach(e=>{e.y+=e.v*dt;e.x+=Math.sin((tick+e.phase)*.045)*1.1*dt;drawEnemy(e)});
+for(let i=foes.length-1;i>=0;i--){let e=foes[i],hit=shots.findIndex(s=>Math.abs(s.x-e.x)<19&&Math.abs(s.y-e.y)<20);if(hit>=0){shots.splice(hit,1);e.hp--;if(e.hp<=0){foes.splice(i,1);kills++;score+=100*level;setCoins(coins+2);updateHUD();continue}}if(e.y>H-65){foes.splice(i,1);loseLife()}}
+if(kills>=goal&&foes.length===0&&!boss){if(level===10)boss={x:W/2,y:100,hp:45,max:45,dir:1};else nextLevel()}
+if(boss){boss.x+=boss.dir*2.2*dt;if(boss.x>W-65||boss.x<65)boss.dir*=-1;for(let i=shots.length-1;i>=0;i--){let s=shots[i];if(Math.abs(s.x-boss.x)<50&&Math.abs(s.y-boss.y)<37){boss.hp--;shots.splice(i,1);score+=20}}if(tick%48===0)foeShots.push({x:boss.x,y:boss.y+20});if(boss.hp<=0){win();return}drawBoss()}
+foeShots.forEach(s=>{s.y+=5*dt;ctx.fillStyle='#ff9957';ctx.beginPath();ctx.arc(s.x,s.y,6,0,7);ctx.fill();if(Math.abs(s.x-player.x)<20&&Math.abs(s.y-player.y)<24){s.y=H+20;loseLife()}});foeShots=foeShots.filter(s=>s.y<H+20);
+if(screen==='game')raf=requestAnimationFrame(loop)}
+function setMove(v){move=v}
+function hold(id,down,up){let el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);down()});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,up))}
+hold('left',()=>setMove(-1),()=>setMove(0));hold('right',()=>setMove(1),()=>setMove(0));hold('shoot',()=>fire=true,()=>fire=false);
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);moveCanvas(e);fire=true});canvas.addEventListener('pointermove',e=>{if(e.buttons)moveCanvas(e)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>canvas.addEventListener(ev,()=>{fire=false;move=0}));
+function moveCanvas(e){let r=canvas.getBoundingClientRect();player.x=(e.clientX-r.left)/r.width*W}
+$('play').onclick=start;$('hangar').onclick=()=>{renderShop();show('hangar')};$('back').onclick=()=>show('home');$('quit').onclick=()=>{cancelAnimationFrame(raf);show('home')};$('again').onclick=start;$('resultback').onclick=()=>show('home');
+$('daily').onclick=()=>{let day=new Date().toISOString().slice(0,10),last=localStorage.gaDaily;if(last===day){$('globalmsg').textContent='Bonus déjà récupéré aujourd’hui !';return}localStorage.gaDaily=day;setCoins(coins+30);$('globalmsg').textContent='+30 pièces offertes !'};
+function renderShop(){$('ships').innerHTML='';Object.entries(skins).forEach(([id,s])=>{let row=document.createElement('div');row.className='shoprow';let icon=document.createElement('span');icon.className='shipicon';icon.textContent='🚀';icon.style.color=s.color;let name=document.createElement('span');name.className='shipname';name.textContent=s.name+(owned.includes(id)?' ✓':` — ${s.price} 🪙`);let b=document.createElement('button');b.textContent=owned.includes(id)?(ship===id?'ÉQUIPÉ':'CHOISIR'):'ACHETER';b.onclick=()=>{if(owned.includes(id)){ship=id}else if(coins>=s.price){setCoins(coins-s.price);owned.push(id);localStorage.gaShips=JSON.stringify(owned);ship=id}else{$('globalmsg').textContent='Pas assez de pièces.'}renderShop()};row.append(icon,name,b);$('ships').append(row)})}
+setCoins(coins);
+})();
+</script>
+</body></html>
