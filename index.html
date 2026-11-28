@@ -78,7 +78,7 @@ function setCoins(n){coins=n;localStorage.gaCoins=coins;$('coins').textContent=c
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');screen=id}
 function msg(t){$('gamemsg').textContent=t}
 function updateHUD(){$('level').textContent=`NIVEAU ${level} / 10`;$('score').textContent=score;$('lives').textContent=lives;$('coins').textContent=coins}
-function start(){cancelAnimationFrame(raf);score=0;level=1;lives=3;resetLevel();show('game');updateHUD();msg('Vague ennemie en approche !');then=performance.now();raf=requestAnimationFrame(loop)}
+function start(){cancelAnimationFrame(raf);score=0;level=1;lives=3+skins[ship].shield;resetLevel();show('game');updateHUD();msg('Vague ennemie en approche !');then=performance.now();raf=requestAnimationFrame(loop)}
 function resetLevel(){kills=0;goal=8+level*2;shots=[];foes=[];foeShots=[];boss=null;spawnTick=0;player.x=W/2}
 function nextLevel(){if(level===10){win();return}level++;resetLevel();updateHUD();msg('Niveau '+level+' : les ennemis accélèrent !')}
 function end(won){cancelAnimationFrame(raf);$('resulticon').textContent=won?'🏆':'💥';$('resulttitle').textContent=won?'Galaxie sauvée !':'Partie terminée';$('resulttext').textContent=`Score : ${score} points • Pièces : ${coins}`;show('result')}
@@ -90,7 +90,7 @@ function drawEnemy(e){ctx.save();ctx.translate(e.x,e.y);ctx.fillStyle=e.hp>1?'#b
 function drawBoss(){if(!boss)return;ctx.save();ctx.translate(boss.x,boss.y);ctx.fillStyle='#ff365f';ctx.shadowColor='#ff365f';ctx.shadowBlur=20;ctx.beginPath();ctx.moveTo(-50,0);ctx.lineTo(-31,-28);ctx.lineTo(0,-36);ctx.lineTo(31,-28);ctx.lineTo(50,0);ctx.lineTo(34,28);ctx.lineTo(-34,28);ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='white';ctx.fillRect(-17,-8,10,9);ctx.fillRect(7,-8,10,9);ctx.restore();ctx.fillStyle='#293958';ctx.fillRect(85,22,250,9);ctx.fillStyle='#ff365f';ctx.fillRect(85,22,250*boss.hp/boss.max,9)}
 function loop(now){if(screen!=='game')return;let dt=Math.min((now-then)/16.67,2);then=now;tick++;
 ctx.clearRect(0,0,W,H);ctx.fillStyle='#fff';stars.forEach(s=>{s.y+=s.v*dt;if(s.y>H){s.y=0;s.x=Math.random()*W}ctx.globalAlpha=.35+s.r*.25;ctx.fillRect(s.x,s.y,s.r,s.r)});ctx.globalAlpha=1;
-player.x=Math.max(22,Math.min(W-22,player.x+move*5.2*dt));if(fire&&tick-lastShot>9){lastShot=tick;shots.push({x:player.x,y:player.y-22})}drawShip();
+player.x=Math.max(22,Math.min(W-22,player.x+move*skins[ship].speed*dt));if(fire&&tick-lastShot>skins[ship].rate){lastShot=tick;shots.push({x:player.x,y:player.y-22})}drawShip();
 shots.forEach(s=>{s.y-=12*dt;ctx.fillStyle='#70ffff';ctx.shadowColor='#70ffff';ctx.shadowBlur=10;ctx.fillRect(s.x-2,s.y,4,15)});ctx.shadowBlur=0;shots=shots.filter(s=>s.y>-20);
 if(!boss&&kills<goal&&tick-spawnTick>Math.max(14,42-level*2)){spawn();spawnTick=tick}
 foes.forEach(e=>{e.y+=e.v*dt;e.x+=Math.sin((tick+e.phase)*.045)*1.1*dt;drawEnemy(e)});
