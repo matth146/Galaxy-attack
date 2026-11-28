@@ -84,9 +84,90 @@ function nextLevel(){if(level===10){win();return}level++;resetLevel();updateHUD(
 function end(won){cancelAnimationFrame(raf);$('resulticon').textContent=won?'🏆':'💥';$('resulttitle').textContent=won?'Galaxie sauvée !':'Partie terminée';$('resulttext').textContent=`Score : ${score} points • Pièces : ${coins}`;show('result')}
 function win(){setCoins(coins+100);score+=5000;updateHUD();end(true)}
 function loseLife(){lives--;updateHUD();if(lives<=0)end(false)}
-function spawn(){foes.push({x:25+Math.random()*(W-50),y:-25,hp:level>=7?2:1,v:1.4+level*.24,phase:Math.random()*6})}
+function 
+spawn(){
+ const r=Math.random();
+ let type='normal',hp=1,v=1.4+level*.24;
+
+ if(r<0.25){
+   type='rapide';
+   hp=1;
+   v=2.8+level*.25;
+ }else if(r<0.45){
+   type='blindé';
+   hp=3;
+   v=1+level*.15;
+ }else{
+   hp=level>=7?2:1;
+ }
+
+ foes.push({
+   x:25+Math.random()*(W-50),
+   y:-25,
+   hp:hp,
+   maxHp:hp,
+   v:v,
+   type:type,
+   phase:Math.random()*6
+ });
+}
+
 function drawShip(){let c=skins[ship].color;ctx.save();ctx.translate(player.x,player.y);ctx.fillStyle=c;ctx.shadowColor=c;ctx.shadowBlur=15;ctx.beginPath();ctx.moveTo(0,-25);ctx.lineTo(19,19);ctx.lineTo(0,11);ctx.lineTo(-19,19);ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(0,-5,5,8,0,0,7);ctx.fill();ctx.fillStyle='#ff9d40';ctx.beginPath();ctx.moveTo(-7,17);ctx.lineTo(0,34+Math.random()*5);ctx.lineTo(7,17);ctx.fill();ctx.restore()}
-function drawEnemy(e){ctx.save();ctx.translate(e.x,e.y);ctx.fillStyle=e.hp>1?'#bd6cff':'#ff527c';ctx.beginPath();ctx.moveTo(-15,-8);ctx.lineTo(-8,-16);ctx.lineTo(0,-19);ctx.lineTo(8,-16);ctx.lineTo(15,-8);ctx.lineTo(17,9);ctx.lineTo(0,14);ctx.lineTo(-17,9);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(-7,-5,4,4);ctx.fillRect(4,-5,4,4);ctx.restore()}
+function 
+drawEnemy(e){
+ ctx.save();
+ ctx.translate(e.x,e.y);
+
+ let color='#ff527c';
+ if(e.type==='rapide')color='#42ff9b';
+ if(e.type==='blindé')color='#bd6cff';
+
+ ctx.fillStyle=color;
+ ctx.shadowColor=color;
+ ctx.shadowBlur=12;
+
+ ctx.beginPath();
+
+ if(e.type==='rapide'){
+   ctx.moveTo(0,17);
+   ctx.lineTo(-17,-12);
+   ctx.lineTo(0,-5);
+   ctx.lineTo(17,-12);
+ }else if(e.type==='blindé'){
+   ctx.moveTo(-17,-12);
+   ctx.lineTo(17,-12);
+   ctx.lineTo(20,8);
+   ctx.lineTo(0,18);
+   ctx.lineTo(-20,8);
+ }else{
+   ctx.moveTo(-15,-8);
+   ctx.lineTo(-8,-16);
+   ctx.lineTo(0,-19);
+   ctx.lineTo(8,-16);
+   ctx.lineTo(15,-8);
+   ctx.lineTo(17,9);
+   ctx.lineTo(0,14);
+   ctx.lineTo(-17,9);
+ }
+
+ ctx.closePath();
+ ctx.fill();
+ ctx.shadowBlur=0;
+
+ ctx.fillStyle='#fff';
+ ctx.fillRect(-7,-5,4,4);
+ ctx.fillRect(4,-5,4,4);
+
+ if(e.type==='blindé'){
+   ctx.fillStyle='#fff';
+   ctx.fillRect(-12,21,24,3);
+   ctx.fillStyle='#42ff9b';
+   ctx.fillRect(-12,21,24*(e.hp/e.maxHp),3);
+ }
+
+ ctx.restore();
+}
+
 function drawBoss(){if(!boss)return;ctx.save();ctx.translate(boss.x,boss.y);ctx.fillStyle='#ff365f';ctx.shadowColor='#ff365f';ctx.shadowBlur=20;ctx.beginPath();ctx.moveTo(-50,0);ctx.lineTo(-31,-28);ctx.lineTo(0,-36);ctx.lineTo(31,-28);ctx.lineTo(50,0);ctx.lineTo(34,28);ctx.lineTo(-34,28);ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='white';ctx.fillRect(-17,-8,10,9);ctx.fillRect(7,-8,10,9);ctx.restore();ctx.fillStyle='#293958';ctx.fillRect(85,22,250,9);ctx.fillStyle='#ff365f';ctx.fillRect(85,22,250*boss.hp/boss.max,9)}
 function loop(now){if(screen!=='game')return;let dt=Math.min((now-then)/16.67,2);then=now;tick++;
 ctx.clearRect(0,0,W,H);ctx.fillStyle='#fff';stars.forEach(s=>{s.y+=s.v*dt;if(s.y>H){s.y=0;s.x=Math.random()*W}ctx.globalAlpha=.35+s.r*.25;ctx.fillRect(s.x,s.y,s.r,s.r)});ctx.globalAlpha=1;
@@ -94,7 +175,7 @@ player.x=Math.max(22,Math.min(W-22,player.x+move*skins[ship].speed*dt));if(fire&
 shots.forEach(s=>{s.y-=12*dt;ctx.fillStyle='#70ffff';ctx.shadowColor='#70ffff';ctx.shadowBlur=10;ctx.fillRect(s.x-2,s.y,4,15)});ctx.shadowBlur=0;shots=shots.filter(s=>s.y>-20);
 if(!boss&&kills<goal&&tick-spawnTick>Math.max(14,42-level*2)){spawn();spawnTick=tick}
 foes.forEach(e=>{e.y+=e.v*dt;e.x+=Math.sin((tick+e.phase)*.045)*1.1*dt;drawEnemy(e)});
-for(let i=foes.length-1;i>=0;i--){let e=foes[i],hit=shots.findIndex(s=>Math.abs(s.x-e.x)<19&&Math.abs(s.y-e.y)<20);if(hit>=0){shots.splice(hit,1);e.hp--;if(e.hp<=0){foes.splice(i,1);kills++;score+=100*level;setCoins(coins+2);updateHUD();continue}}if(e.y>H-65){foes.splice(i,1);loseLife()}}
+for(let i=foes.length-1;i>=0;i--){let e=foes[i],hit=shots.findIndex(s=>Math.abs(s.x-e.x)<19&&Math.abs(s.y-e.y)<20);if(hit>=0){shots.splice(hit,1);e.hp--;if(e.hp<=0){foes.splice(i,1);kills++;score+=100*level;setCoins(coins+(e.type==='blindé'?5:e.type==='rapide'?3:2));updateHUD();continue}}if(e.y>H-65){foes.splice(i,1);loseLife()}}
 if(kills>=goal&&foes.length===0&&!boss){if(level===10)boss={x:W/2,y:100,hp:45,max:45,dir:1};else nextLevel()}
 if(boss){boss.x+=boss.dir*2.2*dt;if(boss.x>W-65||boss.x<65)boss.dir*=-1;for(let i=shots.length-1;i>=0;i--){let s=shots[i];if(Math.abs(s.x-boss.x)<50&&Math.abs(s.y-boss.y)<37){boss.hp--;shots.splice(i,1);score+=20}}if(tick%48===0)foeShots.push({x:boss.x,y:boss.y+20});if(boss.hp<=0){win();return}drawBoss()}
 foeShots.forEach(s=>{s.y+=5*dt;ctx.fillStyle='#ff9957';ctx.beginPath();ctx.arc(s.x,s.y,6,0,7);ctx.fill();if(Math.abs(s.x-player.x)<20&&Math.abs(s.y-player.y)<24){s.y=H+20;loseLife()}});foeShots=foeShots.filter(s=>s.y<H+20);
