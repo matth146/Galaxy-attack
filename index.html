@@ -49,7 +49,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
  <div class="message" id="gamemsg">À toi de jouer !</div>
  <button id="quit">QUITTER LA PARTIE</button>
 </section>
-<section id="hangar" class="screen">
+<section id="hangarScreen" class="screen">
  <div class="tag">PERSONNALISATION</div><h1>Hangar spatial</h1><p>Débloque des apparences avec tes pièces virtuelles.</p>
  <div id="ships"></div><button id="back">RETOUR</button>
 </section>
@@ -96,7 +96,7 @@ function hold(id,down,up){let el=$(id);el.addEventListener('pointerdown',e=>{e.p
 hold('left',()=>setMove(-1),()=>setMove(0));hold('right',()=>setMove(1),()=>setMove(0));hold('shoot',()=>fire=true,()=>fire=false);
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);moveCanvas(e);fire=true});canvas.addEventListener('pointermove',e=>{if(e.buttons)moveCanvas(e)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>canvas.addEventListener(ev,()=>{fire=false;move=0}));
 function moveCanvas(e){let r=canvas.getBoundingClientRect();player.x=(e.clientX-r.left)/r.width*W}
-$('play').onclick=start;$('hangar').onclick=()=>{renderShop();show('hangar')};$('back').onclick=()=>show('home');$('quit').onclick=()=>{cancelAnimationFrame(raf);show('home')};$('again').onclick=start;$('resultback').onclick=()=>show('home');
+$('play').onclick=start;$('hangar').onclick=()=>{renderShop();show('hangarScreen')};$('back').onclick=()=>show('home');$('quit').onclick=()=>{cancelAnimationFrame(raf);show('home')};$('again').onclick=start;$('resultback').onclick=()=>show('home');
 $('daily').onclick=()=>{let day=new Date().toISOString().slice(0,10),last=localStorage.gaDaily;if(last===day){$('globalmsg').textContent='Bonus déjà récupéré aujourd’hui !';return}localStorage.gaDaily=day;setCoins(coins+30);$('globalmsg').textContent='+30 pièces offertes !'};
 function renderShop(){$('ships').innerHTML='';Object.entries(skins).forEach(([id,s])=>{let row=document.createElement('div');row.className='shoprow';let icon=document.createElement('span');icon.className='shipicon';icon.textContent='🚀';icon.style.color=s.color;let name=document.createElement('span');name.className='shipname';name.textContent=s.name+(owned.includes(id)?' ✓':` — ${s.price} 🪙`);let b=document.createElement('button');b.textContent=owned.includes(id)?(ship===id?'ÉQUIPÉ':'CHOISIR'):'ACHETER';b.onclick=()=>{if(owned.includes(id)){ship=id}else if(coins>=s.price){setCoins(coins-s.price);owned.push(id);localStorage.gaShips=JSON.stringify(owned);ship=id}else{$('globalmsg').textContent='Pas assez de pièces.'}renderShop()};row.append(icon,name,b);$('ships').append(row)})}
 setCoins(coins);
